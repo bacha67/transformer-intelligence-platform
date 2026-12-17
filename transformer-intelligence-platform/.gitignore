@@ -1,0 +1,12 @@
+__pycache__/
+*.py[cod]
+.venv/
+.pytest_cache/
+.DS_Store
+.env
+
+# Local database (regenerate with: python -m tip.generate_data)
+data/*.db
+
+# NEVER commit real EEU data
+data/real/

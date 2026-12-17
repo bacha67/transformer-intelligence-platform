@@ -1,0 +1,260 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Transformer Intelligence Platform</title>
+<style>
+  :root {
+    --bg:#f6f7f9; --card:#fff; --ink:#1d2330; --muted:#5d6678; --line:#e3e6ec;
+    --normal:#2e7d32; --moderate:#8a6d00; --high:#c26a00; --critical:#bf3d12; --overload:#a61b1b; --unknown:#6b7280;
+    --accent:#1f5fbf;
+  }
+  * { box-sizing:border-box; }
+  body { margin:0; font:14px/1.45 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif; background:var(--bg); color:var(--ink); }
+  header { padding:14px 20px 0; }
+  h1 { margin:0; font-size:20px; }
+  .sub { color:var(--muted); margin-top:2px; }
+  .banner { margin:10px 20px 0; padding:8px 12px; background:#fff7e0; border:1px solid #f0d58a; border-radius:8px; color:#5c4500; }
+  main { padding:14px 20px 40px; display:grid; gap:14px; }
+  .kpis { display:grid; grid-template-columns:repeat(auto-fit,minmax(150px,1fr)); gap:10px; }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:10px; padding:12px 14px; }
+  .kpi .v { font-size:26px; font-weight:650; }
+  .kpi .l { color:var(--muted); font-size:12px; }
+  .grid2 { display:grid; grid-template-columns:minmax(0,1.5fr) minmax(0,1fr); gap:14px; }
+  @media (max-width:980px){ .grid2 { grid-template-columns:1fr; } }
+  h2 { margin:0 0 8px; font-size:15px; }
+  table { width:100%; border-collapse:collapse; }
+  th, td { text-align:left; padding:6px 8px; border-bottom:1px solid var(--line); white-space:nowrap; }
+  th { font-size:12px; color:var(--muted); font-weight:600; position:sticky; top:0; background:var(--card); }
+  tr.row { cursor:pointer; } tr.row:hover { background:#f0f4fb; } tr.sel { background:#e6eefb; }
+  .scroll { max-height:420px; overflow:auto; }
+  .badge { display:inline-block; padding:1px 8px; border-radius:99px; font-size:11px; font-weight:650; color:#fff; }
+  .src { font-size:11px; font-weight:650; padding:1px 6px; border-radius:4px; border:1px solid var(--line); }
+  .src.MEASURED { background:#e7f3ea; color:#1b5e20; }
+  .src.ESTIMATED { background:#fff4d6; color:#6b4f00; }
+  .src.UNKNOWN { background:#eceef2; color:#444; }
+  .filters { display:flex; gap:8px; flex-wrap:wrap; margin-bottom:8px; }
+  select, input, button { font:inherit; padding:5px 8px; border:1px solid var(--line); border-radius:6px; background:#fff; }
+  button { background:var(--accent); color:#fff; border-color:var(--accent); cursor:pointer; }
+  .muted { color:var(--muted); } .small { font-size:12px; }
+  .bar { height:8px; background:#e8ebf1; border-radius:4px; overflow:hidden; min-width:70px; }
+  .bar > i { display:block; height:100%; }
+  .kv { display:grid; grid-template-columns:auto 1fr; gap:2px 12px; }
+  .verdict { padding:8px 10px; border-radius:8px; font-weight:650; margin:8px 0; }
+  .v-LIKELY_OK { background:#e7f3ea; color:#1b5e20; } .v-ENGINEERING_REVIEW { background:#fff4d6; color:#6b4f00; }
+  .v-NOT_RECOMMENDED { background:#fde8e8; color:#8c1d1d; } .v-NEEDS_MEASUREMENT { background:#eceef2; color:#333; }
+  ul { margin:4px 0 4px 18px; padding:0; }
+  svg text { font-size:10px; fill:#5d6678; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Transformer Intelligence Platform</h1>
+  <div class="sub">Know every transformer's load, and act before it burns out. Prototype for the KAMA / EEU challenge.</div>
+</header>
+<div class="banner" id="banner">Loading…</div>
+
+<main>
+  <section class="kpis" id="kpis"></section>
+
+  <section class="grid2">
+    <div class="card">
+      <h2>Transformers, most loaded first</h2>
+      <div class="filters">
+        <select id="fDistrict"><option value="">All districts</option></select>
+        <select id="fSource"><option value="">All sources</option><option>MEASURED</option><option>ESTIMATED</option><option>UNKNOWN</option></select>
+        <select id="fStatus"><option value="">All statuses</option><option>OVERLOAD</option><option>CRITICAL</option><option>HIGH</option><option>MODERATE</option><option>NORMAL</option><option>UNKNOWN</option></select>
+      </div>
+      <div class="scroll">
+        <table>
+          <thead><tr><th>ID</th><th>District</th><th>Rated</th><th>Peak load</th><th>Utilization</th><th>Status</th><th>Source</th></tr></thead>
+          <tbody id="tbody"></tbody>
+        </table>
+      </div>
+      <div class="small muted" style="margin-top:6px">Estimates are shown with a range (for example "180 kVA, 150–210") so they are never mistaken for meter readings.</div>
+    </div>
+
+    <div class="card" id="detail"><h2>Transformer detail</h2><div class="muted">Click a transformer in the table or on the map.</div></div>
+  </section>
+
+  <section class="grid2">
+    <div class="card">
+      <h2>Network map (simulated positions)</h2>
+      <div id="map"></div>
+      <div class="small muted">Filled = measured. Hollow ring = estimated. Grey = unknown. Colour = status.</div>
+    </div>
+    <div class="card">
+      <h2>New connection check</h2>
+      <div class="filters">
+        <select id="cTr"></select>
+        <select id="cCat"><option>RESIDENTIAL</option><option>COMMERCIAL</option><option>WORKSHOP</option></select>
+        <input id="cKwh" type="number" value="200" min="1" style="width:90px" title="Expected monthly kWh per connection">
+        <input id="cCount" type="number" value="1" min="1" style="width:70px" title="Number of connections">
+        <button id="cGo">Check</button>
+      </div>
+      <div class="small muted">Monthly kWh per connection and number of connections.</div>
+      <div id="cOut"></div>
+    </div>
+  </section>
+
+  <section class="grid2">
+    <div class="card"><h2>Measure these first</h2><div class="small muted">Unmetered transformers whose estimate is closest to, or above, the limit.</div><div id="meterNext"></div></div>
+    <div class="card"><h2>How good is the estimator? (simulation only)</h2><div id="valid"></div></div>
+  </section>
+</main>
+
+<script>
+const COLORS = {NORMAL:'#2e7d32', MODERATE:'#8a6d00', HIGH:'#c26a00', CRITICAL:'#bf3d12', OVERLOAD:'#a61b1b', UNKNOWN:'#6b7280'};
+const $ = id => document.getElementById(id);
+const f0 = v => (v == null ? '–' : Math.round(v));
+const badge = s => `<span class="badge" style="background:${COLORS[s]}">${s}</span>`;
+const srcTag = s => `<span class="src ${s}">${s}</span>`;
+let ALL = [], SELECTED = null;
+
+async function api(path, opts) {
+  const r = await fetch(path, opts);
+  if (!r.ok) throw new Error(path + ' ' + r.status);
+  return r.json();
+}
+
+function peakText(t) {
+  if (t.peak_kva == null) return '–';
+  if (t.source === 'ESTIMATED') return `${f0(t.peak_kva)} kVA <span class="muted small">(${f0(t.low_kva)}–${f0(t.high_kva)})</span>`;
+  return `${f0(t.peak_kva)} kVA`;
+}
+
+async function loadSummary() {
+  const s = await api('/api/summary');
+  $('banner').textContent = s.data_notice;
+  const k = (v, l) => `<div class="card kpi"><div class="v">${v}</div><div class="l">${l}</div></div>`;
+  $('kpis').innerHTML =
+    k(s.total, 'transformers') +
+    k(s.by_source.MEASURED || 0, 'measured (have a meter)') +
+    k(s.by_source.ESTIMATED || 0, 'estimated from customers') +
+    k(s.by_source.UNKNOWN || 0, 'unknown (need data)') +
+    k((s.by_status.OVERLOAD || 0) + (s.by_status.CRITICAL || 0), 'overloaded or critical') +
+    k(s.possible_overloads_in_estimates, 'possible overloads to verify') +
+    k(s.average_utilization_pct == null ? '–' : f0(s.average_utilization_pct) + '%', 'average utilization');
+}
+
+async function loadTable() {
+  const q = new URLSearchParams();
+  if ($('fDistrict').value) q.set('district', $('fDistrict').value);
+  if ($('fSource').value) q.set('source', $('fSource').value);
+  if ($('fStatus').value) q.set('status', $('fStatus').value);
+  const rows = await api('/api/transformers?' + q);
+  $('tbody').innerHTML = rows.map(t => `
+    <tr class="row ${SELECTED === t.transformer_id ? 'sel' : ''}" data-id="${t.transformer_id}">
+      <td>${t.transformer_id}</td><td>${t.district}</td><td>${f0(t.rated_kva)} kVA</td>
+      <td>${peakText(t)}</td>
+      <td>${t.utilization_pct == null ? '–' : `<div class="bar"><i style="width:${Math.min(100, t.utilization_pct)}%;background:${COLORS[t.status]}"></i></div><span class="small">${f0(t.utilization_pct)}%</span>`}</td>
+      <td>${badge(t.status)}</td><td>${srcTag(t.source)}</td>
+    </tr>`).join('');
+  document.querySelectorAll('tr.row').forEach(tr => tr.onclick = () => select(tr.dataset.id));
+}
+
+function lineChart(series, rated) {
+  const W = 520, H = 190, L = 36, B = 18, T = 8, R = 8;
+  const vals = series.map(p => p.kva);
+  const ymax = Math.max(rated * 1.1, Math.max(...vals) * 1.05);
+  const x = i => L + (W - L - R) * i / (series.length - 1);
+  const y = v => T + (H - T - B) * (1 - v / ymax);
+  const pts = series.map((p, i) => `${x(i).toFixed(1)},${y(p.kva).toFixed(1)}`).join(' ');
+  const lim = (pct, col, label) => `<line x1="${L}" x2="${W - R}" y1="${y(rated * pct / 100)}" y2="${y(rated * pct / 100)}" stroke="${col}" stroke-dasharray="4 3"/><text x="${W - R}" y="${y(rated * pct / 100) - 3}" text-anchor="end">${label}</text>`;
+  return `<svg viewBox="0 0 ${W} ${H}" width="100%">
+    <line x1="${L}" x2="${L}" y1="${T}" y2="${H - B}" stroke="#ccd1db"/><line x1="${L}" x2="${W - R}" y1="${H - B}" y2="${H - B}" stroke="#ccd1db"/>
+    ${lim(100, '#a61b1b', 'rated 100%')}${lim(80, '#c26a00', 'planning limit 80%')}
+    <polyline points="${pts}" fill="none" stroke="#1f5fbf" stroke-width="1.5"/>
+    <text x="4" y="${T + 8}">${f0(ymax)}</text><text x="4" y="${H - B}">0</text>
+    <text x="${L}" y="${H - 4}">last 7 days (hourly, kVA)</text></svg>`;
+}
+
+async function select(id) {
+  SELECTED = id;
+  const d = await api('/api/transformers/' + id);
+  const cats = Object.entries(d.customers_by_category).map(([k, v]) => `${v} ${k.toLowerCase()}`).join(', ') || 'no customer records';
+  let chart = '';
+  if (d.series_7d) chart = lineChart(d.series_7d, d.rated_kva);
+  else if (d.source === 'ESTIMATED') chart = `<div class="small muted">No meter on this transformer, so there is no load curve. The peak load above is an estimate from its customers, not a measurement.</div>`;
+  else chart = `<div class="small muted">No meter and no customer records, so the load is unknown.</div>`;
+  $('detail').innerHTML = `
+    <h2>${d.transformer_id} ${badge(d.status)} ${srcTag(d.source)}</h2>
+    <div class="kv small">
+      <span class="muted">District</span><span>${d.district}</span>
+      <span class="muted">Rated</span><span>${f0(d.rated_kva)} kVA</span>
+      <span class="muted">Peak load</span><span>${peakText(d)}</span>
+      <span class="muted">Utilization</span><span>${d.utilization_pct == null ? 'unknown' : f0(d.utilization_pct) + '%'}${d.source === 'ESTIMATED' ? ` (up to ${f0(d.high_utilization_pct)}%)` : ''}</span>
+      <span class="muted">Confidence</span><span>${d.confidence}</span>
+      <span class="muted">Customers</span><span>${cats}</span>
+      <span class="muted">Meter readings</span><span>${d.n_readings}</span>
+    </div>
+    <div class="verdict v-${d.source === 'UNKNOWN' ? 'NEEDS_MEASUREMENT' : (d.status === 'OVERLOAD' || d.status === 'CRITICAL' ? 'NOT_RECOMMENDED' : 'LIKELY_OK')}" style="font-weight:500">${d.action}</div>
+    ${chart}`;
+  $('cTr').value = id;
+  loadTable();
+}
+
+function drawMap(rows) {
+  const lats = rows.map(r => r.lat), lons = rows.map(r => r.lon);
+  const [la0, la1, lo0, lo1] = [Math.min(...lats), Math.max(...lats), Math.min(...lons), Math.max(...lons)];
+  const W = 520, H = 300, P = 16;
+  const x = lo => P + (W - 2 * P) * (lo - lo0) / (lo1 - lo0);
+  const y = la => H - P - (H - 2 * P) * (la - la0) / (la1 - la0);
+  const dots = rows.map(r => {
+    const c = COLORS[r.status];
+    const rad = 4 + r.rated_kva / 100;
+    const style = r.source === 'MEASURED' ? `fill="${c}" stroke="${c}"` : (r.source === 'ESTIMATED' ? `fill="#fff" stroke="${c}" stroke-width="2.5"` : `fill="#d0d3da" stroke="#6b7280"`);
+    return `<circle cx="${x(r.lon).toFixed(1)}" cy="${y(r.lat).toFixed(1)}" r="${rad.toFixed(1)}" ${style} style="cursor:pointer" data-id="${r.transformer_id}"><title>${r.transformer_id} ${r.status} (${r.source})</title></circle>`;
+  }).join('');
+  $('map').innerHTML = `<svg viewBox="0 0 ${W} ${H}" width="100%" style="background:#f2f5f9;border-radius:8px">${dots}</svg>`;
+  $('map').querySelectorAll('circle').forEach(c => c.onclick = () => select(c.dataset.id));
+}
+
+async function runCheck() {
+  const body = {
+    transformer_id: $('cTr').value, category: $('cCat').value,
+    monthly_kwh: parseFloat($('cKwh').value), count: parseInt($('cCount').value, 10),
+  };
+  const r = await api('/api/connection-check', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+  const alt = (r.alternatives || []).map(a => `<li>${a.transformer_id} (${a.source.toLowerCase()}, ${f0(a.utilization_pct)}% loaded, ${f0(a.spare_kva_at_limit)} kVA spare)</li>`).join('');
+  $('cOut').innerHTML = `
+    <div class="verdict v-${r.verdict}">${r.verdict.replace(/_/g, ' ')}</div>
+    <ul class="small">${r.explanation.map(e => `<li>${e}</li>`).join('')}</ul>
+    ${alt ? `<div class="small"><b>Nearby options in the same district:</b><ul>${alt}</ul></div>` : ''}
+    <div class="small muted">${r.caveats.join(' ')}</div>`;
+}
+
+async function loadSide() {
+  const m = await api('/api/meter-next?limit=8');
+  $('meterNext').innerHTML = `<table><thead><tr><th>ID</th><th>Estimate</th><th>Highest possible</th><th>Customers</th></tr></thead><tbody>` +
+    m.map(t => `<tr class="row" onclick="select('${t.transformer_id}')"><td>${t.transformer_id}</td><td>${f0(t.utilization_pct)}%</td><td>${f0(t.high_utilization_pct)}%</td><td>${t.n_customers}</td></tr>`).join('') + `</tbody></table>`;
+  const v = await api('/api/validation');
+  $('valid').innerHTML = !v.available ? 'Not available.' : `
+    <div class="kv small">
+      <span class="muted">Estimated transformers</span><span>${v.n_estimated}</span>
+      <span class="muted">Average error, calibrated</span><span>${v.mean_abs_pct_error.toFixed(1)}% (${v.mean_abs_error_kva.toFixed(0)} kVA)</span>
+      <span class="muted">Average error, uncalibrated</span><span>${v.uncalibrated_mean_abs_pct_error.toFixed(1)}%</span>
+      <span class="muted">True value inside the range</span><span>${v.share_inside_band_pct.toFixed(0)}%</span>
+      <span class="muted">Real overloads</span><span>${v.true_overloads}; flagged as possible overload: ${v.overloads_flagged}; in the wider verify list: ${v.overloads_in_verify_list} (list size ${v.verify_list_size})</span>
+      <span class="muted">False alarms (possible overload)</span><span>${v.false_alarms}</span>
+    </div>
+    <div class="small muted" style="margin-top:6px">${v.note}</div>`;
+}
+
+async function init() {
+  await loadSummary();
+  ALL = await api('/api/transformers');
+  [...new Set(ALL.map(r => r.district))].sort().forEach(d => $('fDistrict').insertAdjacentHTML('beforeend', `<option>${d}</option>`));
+  $('cTr').innerHTML = [...ALL].sort((a, b) => a.transformer_id.localeCompare(b.transformer_id)).map(r => `<option>${r.transformer_id}</option>`).join('');
+  ['fDistrict', 'fSource', 'fStatus'].forEach(id => $(id).onchange = loadTable);
+  $('cGo').onclick = runCheck;
+  drawMap(ALL);
+  await loadTable();
+  await loadSide();
+  if (ALL.length) select(ALL[0].transformer_id);
+}
+init().catch(e => { $('banner').textContent = 'Error loading data: ' + e.message; });
+</script>
+</body>
+</html>
